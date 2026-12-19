@@ -1,0 +1,24 @@
+# Example configuration for run_all.py
+# Every path is resolved relative to the directory that holds this file,
+# so the repository can be cloned anywhere without editing the scripts.
+
+# Script 01 only: the original field workbook. It is NOT distributed with the
+# repository (it contains unpublished records). Set skip_build_raw to false
+# only when you hold a copy of that workbook.
+raw_xlsx: path/to/original_field_workbook.xlsx
+skip_build_raw: true
+
+# Directory holding the Zenodo archive (01_raw_cutting_level_data.csv,
+# 02_qc_log_2002_fw_dw_swaps.csv, 03_clean_plot_year_wide.csv, 04_data_dictionary.csv).
+data_dir: ../zenodo_archive_v2.0
+
+# Output directories (created automatically).
+results_dir: ../reanalysis_v3.2/results
+figures_dir: ../reanalysis_v3.2/figures
+log_dir: ../reanalysis_v3.2/intermediate
+
+# Rscript executable: a name on PATH or a path on the user's machine.
+rscript: Rscript
+
+# When run_all.py executes the scripts it passes absolute paths that it has
+# resolved itself; nothing in the scripts is hard-coded.

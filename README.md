@@ -1,54 +1,97 @@
-# Cohort-Specific Alfalfa Visualization Pipeline
+# alfalfa-multi-year-stability-analysis
 
-This script generates seven publication-ready figures from cohort-specific longitudinal analyses of historical *Medicago sativa* L. germplasm established in 2001 and 2002.
+Analysis code for the cohort-specific, multi-year evaluation of 82 alfalfa
+(*Medicago sativa* L.) genotypes established in 2001 (43 genotypes) and 2002
+(41 genotypes) at one location, observed from 2002 to 2005. The repository
+holds the re-analysis prepared for Round 2 of the NZCHS manuscript 7322132
+(version 3.2.0). Version 3.1.0 is kept on the release page for the record.
 
-## Outputs
+The pipeline reads a Zenodo data archive and writes result tables and ten
+publication figures (Figs. 1-7, S1-S3). Every number in every figure is read
+from a result table; nothing is typed in by hand.
 
-| Figure | Output                            | Main purpose                                                    |
-| ------ | --------------------------------- | --------------------------------------------------------------- |
-| Fig. 1 | `Fig1_same_stand_age_sensitivity` | Compare cohort performance at matched stand ages                |
-| Fig. 2 | `Fig2_variance_heritability`      | Visualize variance components and broad-sense heritability      |
-| Fig. 3 | `Fig3_BLUP_Caterpillar_v3`        | Rank genotype BLUPs by cohort and trait                         |
-| Fig. 4 | `Fig4_ammi_biplot`                | Assess temporal stability using AMMI                            |
-| Fig. 5 | `Fig5_gge_biplot`                 | Visualize genotype performance and G×year interaction using GGE |
-| Fig. 6 | `Fig6_mean_stability`             | Relate mean performance to AMMI stability value (ASV)           |
-| Fig. 7 | `Fig7_blup_correlation_cohort`    | Compare trait correlations between cohorts                      |
+## What version 3.2.0 changes
 
-Figures are exported as PDF and PNG; Figure 3 also includes TIFF and input metadata.
-
-## Methods
-
-The pipeline visualizes results from linear mixed-effects models, including variance components, broad-sense heritability, and BLUPs. AMMI and GGE analyses use singular value decomposition (SVD), while ASV is used to summarize temporal stability. `adjustText` is used for label collision avoidance in biplots.
+| Item | 3.1.0 | 3.2.0 |
+|---|---|---|
+| Genotype BLUP | intercept + genotype effect (8.29 for 2002 fresh weight, a 2-unit offset) | marginal year mean + genotype effect; SE and 95% prediction limits from `ranef(condVar = TRUE)` |
+| 2002 fresh/dry weight swaps | corrected silently | logged record by record (`02_qc_log_2002_fw_dw_swaps.csv`, 162 records) |
+| Block (replicate) term | absent | sensitivity analysis with three model settings |
+| Heritability | one formula | classic, classic + V_plot, Cullis (PEV) and AR(1) residual estimators |
+| G x Y share | not reported | V_GY / V_G (%) and likelihood-ratio tests; BLUP and entry-mean correlations with 95% CI |
+| Stability indices | ASV only | ASV and GGE distance to the ideal genotype, with rankings |
+| Figures | matplotlib + adjustText | matplotlib only, with a label-placement routine that keeps labels inside the axes and free of overlaps |
 
 ## Requirements
 
-Python 3.8+ with:
+- Python (tested with 3.13) with `numpy`, `pandas`, `matplotlib`, `openpyxl`
+  (script 01 only), `pillow`, `pyyaml`. See `environment.yml`.
+- R (tested with 4.6.1) with `lme4`, `lmerTest`, `nlme`. Exact versions used for the
+  manuscript are listed in `sessionInfo.txt` (lme4 2.0-6, lmerTest 3.2-1,
+  nlme 3.1-170).
 
-```bash
-pip install numpy pandas matplotlib adjustText
+```r
+install.packages(c("lme4", "lmerTest", "nlme"))
 ```
 
 ## Input
 
-The script expects the following CSV files in the analysis-results directory:
-
-```text
-same_stand_age_sensitivity_final.csv
-variance_components_final_by_cohort.csv
-heritability_final_by_cohort.csv
-BLUP_final_by_cohort.csv
-plot_year_wide.csv
-BLUP_correlation_by_cohort.csv
-```
+Download the Zenodo archive (four CSV files plus `SHA256SUMS.txt`) and point
+`data_dir` in `config.yaml` at the directory that holds them. The archive is
+the only input for scripts 02-06. Script 01 additionally needs the original
+field workbook, which is not distributed.
 
 ## Usage
 
-Specify the input and output directories:
+Edit `config.yaml` (paths are relative to the file itself), then:
 
 ```bash
-python make_all_figures_portable.py \
-  --results-dir path/to/results \
-  --output-dir path/to/figures
+python run_all.py              # scripts 02-06, then tests/verify_outputs.py
+python run_all.py --skip-tests # scripts only
 ```
 
-All output directories are created automatically.
+Individual scripts accept `--data`, `--results` and `--out` arguments; see the
+header of each file. On Windows, call `Rscript` through the `rscript` key of
+`config.yaml` when it is not on `PATH`.
+
+## Pipeline
+
+| Script | Purpose | Main outputs |
+|---|---|---|
+| `01_build_cutting_level.py` | Read the four yearly sheets of the field workbook into one cutting-level table; cross-check against the summary sheet | `01_raw_cutting_level_data.csv` |
+| `02_qc_and_aggregate.py` | Swap the 2002 records with dry weight > fresh weight (logged); average cuttings to plot x year | `02_qc_log_2002_fw_dw_swaps.csv`, `03_clean_plot_year_wide.csv`, `cutting_metadata_summary.csv` |
+| `03_main_models.R` | Cohort-specific mixed models `trait ~ year_f + (1|genotype) + (1|genotype:year_f) + (1|plot)`, BLUPs with prediction limits, V_GY / V_G and LRTs, trait correlations with CI | `variance_components_by_cohort.csv`, `BLUP_final_by_cohort.csv`, `BLUP_correlation_by_cohort.csv`, `same_stand_age_summary.csv` |
+| `04_block_heritability_sensitivity.R` | Add the replicate term in two settings; four heritability estimators; AR(1) residual model | `block_sensitivity_comparison.csv`, `heritability_multi_method.csv` |
+| `05_stability_indices.py` | AMMI and GGE on the 2001 cohort; ASV and GGE distance to the ideal genotype | `stability_indices_2001_cohort.csv`, biplot coordinates |
+| `06_make_figures.py` | Figs. 1-7 and S1-S3 as PDF, 600 dpi PNG and TIFF | `figures/`, `figure_manifest.csv` |
+| `tests/verify_outputs.py` | Independent checks on the outputs and a scan for machine-specific paths | PASS/FAIL table |
+
+## Model notes
+
+1. Each cohort is analysed separately because the two cohorts were never
+   observed at the same stand age in different calendar years.
+2. The BLUP of a genotype is the fixed-effect intercept plus the mean of the
+   year effects (the reference year contributes 0) plus the conditional mode
+   of the genotype effect. The mean of the genotype BLUPs therefore equals the
+   marginal year mean, not the intercept of the reference year.
+3. The 2002-cohort fresh-weight genotypic variance is estimated at the boundary
+   (0) without a block term. With a replicate term the estimate becomes 0.46
+   and the heritability 0.45. Both results are reported; the choice is a
+   decision for the authors, documented in the audit summary.
+4. The LRTs for variance components are fitted by maximum likelihood and are
+   conservative at the boundary.
+
+## Data availability
+
+The data archive is deposited on Zenodo (see `CITATION.cff` for the software
+DOI). The original field workbook is available from the authors on reasonable
+request.
+
+## Licence
+
+MIT (see `LICENSE`). The data archive carries its own licence, stated in its
+README.
+
+## Citation
+
+Li, J. (2026). alfalfa-multi-year-stability-analysis (v3.2.0). Zenodo.
