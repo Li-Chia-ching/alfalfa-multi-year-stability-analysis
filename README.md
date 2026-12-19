@@ -2,9 +2,8 @@
 
 Analysis code for the cohort-specific, multi-year evaluation of 82 alfalfa
 (*Medicago sativa* L.) genotypes established in 2001 (43 genotypes) and 2002
-(41 genotypes) at one location, observed from 2002 to 2005. The repository
-holds the re-analysis prepared for Round 2 of the NZCHS manuscript 7322132
-(version 3.2.0). Version 3.1.0 is kept on the release page for the record.
+(41 genotypes) at one location, observed from 2002 to 2005. Version 3.1.0 is 
+kept on the release page for the record.
 
 The pipeline reads a Zenodo data archive and writes result tables and ten
 publication figures (Figs. 1-7, S1-S3). Every number in every figure is read
